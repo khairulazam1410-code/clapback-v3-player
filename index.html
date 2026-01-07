@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="ms">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Pemain - Clapback</title>
+    <style>
+        body { font-family: 'Segoe UI', sans-serif; background: #2c3e50; color: white; text-align: center; padding: 15px; margin: 0; min-height: 100vh; }
+        h2 { margin: 10px 0 5px 0; color: #f1c40f; text-transform: uppercase; letter-spacing: 1px; }
+        .mode-badge { background: rgba(255,255,255,0.1); padding: 5px 12px; border-radius: 15px; font-size: 0.8rem; margin-bottom: 20px; display: inline-block; border: 1px solid rgba(255,255,255,0.3); }
+        .hand-container { display: flex; flex-direction: column; gap: 15px; padding-bottom: 50px; }
+        .card-btn { background: white; color: #2c3e50; border: none; padding: 20px; border-radius: 15px; font-size: 0.95rem; font-weight: 600; text-align: left; cursor: pointer; border-left: 8px solid #3498db; box-shadow: 0 4px 10px rgba(0,0,0,0.2); width: 100%; box-sizing: border-box; line-height: 1.5; opacity: 0; animation: slideIn 0.5s forwards; }
+        @keyframes slideIn { to { opacity: 1; transform: translateY(0); } from { opacity: 0; transform: translateY(10px); } }
+        .card-btn:active { transform: scale(0.97); background: #ecf0f1; }
+        .overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(44, 62, 80, 0.98); z-index: 100; flex-direction: column; align-items: center; justify-content: center; }
+    </style>
+</head>
+<body>
+
+    <h2>Pilih Respon</h2>
+    <div class="mode-badge" id="modeDisplay">Menunggu Host...</div>
+
+    <div class="hand-container" id="hand">
+        <div style="color:#bdc3c7;">Sedang menyemak situasi...</div>
+    </div>
+
+    <div class="overlay" id="waitScreen">
+        <div style="font-size:4rem;">🚀</div>
+        <h3>Dihantar!</h3>
+        <p>Tunggu soalan seterusnya.</p>
+    </div>
+
+    <script>
+        const scriptUrl = 'https://script.google.com/macros/s/AKfycbyrG2sYahHnR1e5V1Qz1hw-4hY6jQ7Nvt66o3k6I1tiDcO6BQc82Zr6XhYZ33TYtpKgrw/exec';
+
+        // === DECK MENGIKUT SITUASI DOKUMEN ===
+        const decks = {
+            // S1: AGE / PROFESSIONAL AUTHORITY
+            age: [
+                "Saya faham kebimbangan itu. Pada masa yang sama, saya nak kita berbincang dengan cara yang saling menghormati supaya sesi ini boleh membantu awak.",
+                "Saya faham awak mungkin risau sama ada saya boleh bantu awak dengan baik.",
+                "Umur saya tak ada kena-mengena dengan kelayakan saya.",
+                "Bunyi macam awak perlukan keyakinan sebelum teruskan sesi ini.",
+                "Bila ayat itu disebut, ia boleh terasa merendahkan. Saya nak pastikan kita kekal dalam ruang yang saling menghormati.",
+                "Awak tak patut cakap macam tu pada saya.",
+                "Saya ingin teruskan sesi ini dengan fokus pada keperluan awak, tanpa menilai berdasarkan umur atau label.",
+                "Saya boleh jelaskan peranan dan pengalaman saya, dan pada masa yang sama saya perlukan cara bercakap yang tidak merendahkan.",
+                "Kalau awak ragu-ragu, awak boleh cari kaunselor lain."
+            ],
+
+            // S2: GENDER
+            gender: [
+                "Bila ayat itu digunakan, ia boleh terasa seperti satu andaian. Saya nak kita berbincang dengan cara yang saling menghormati.",
+                "Saya faham mungkin awak maksudkan saya lebih ekspresif.",
+                "Tak semua perempuan emosional, itu stereotaip.",
+                "Ayat itu boleh menjejaskan kepercayaan dalam sesi. Saya mahu kita kekal fokus pada isu, bukan label.",
+                "Saya dengar awak mungkin risau saya terlalu terlibat secara emosi.",
+                "Saya komited untuk membantu awak secara profesional, dan pada masa yang sama saya perlu kita elakkan andaian berasaskan jantina.",
+                "Saya boleh teruskan sesi ini dengan baik, dan itu memerlukan cara bercakap yang tidak merendahkan berdasarkan jantina.",
+                "Kalau awak tak yakin, kita tak perlu teruskan sesi.",
+                "Saya tak rasa perlu jelaskan diri saya hanya kerana saya perempuan."
+            ],
+
+            // S3: POWER / MONEY
+            power: [
+                "Saya ingin sokong awak, dan pada masa yang sama saya perlu jaga proses supaya sesi ini selamat dan berkesan.",
+                "Saya faham awak nak pastikan sesi ini beri manfaat.",
+                "Kalau macam tu, awak tak faham fungsi kaunseling.",
+                "Ayat itu meletakkan tekanan pada saya. Saya mahu kita bekerjasama, bukan mengawal satu sama lain.",
+                "Bunyi macam awak perlukan rasa kawalan dalam sesi ini.",
+                "Kita boleh capai hasil yang baik bila kita bekerjasama dalam peranan masing-masing.",
+                "Saya boleh teruskan sesi ini, tetapi dengan cara yang saling menghormati peranan masing-masing.",
+                "Kalau awak nak arahkan, ini bukan tempatnya.",
+                "Saya tak akan ikut arahan klien."
+            ],
+
+            // S4: CULTURE / ETHNIC
+            culture: [
+                "Ayat itu agak umum. Saya lebih ingin dengar pengalaman saya sebagai individu.",
+                "Saya faham awak cuba memahami konteks saya.",
+                "Jangan buat andaian tentang budaya saya.",
+                "Bila budaya digeneralisasikan, ia boleh menutup cerita sebenar seseorang.",
+                "Bunyi macam awak cuba cari penjelasan.",
+                "Saya lebih selesa bila kita bercakap tentang pengalaman spesifik, bukan budaya secara umum.",
+                "Saya nak pastikan kita elakkan andaian dan fokus pada cerita sebenar.",
+                "Itu stereotaip.",
+                "Awak tak patut cakap macam tu."
+            ],
+
+            // S5: EMOTION / TRAUMA
+            emotion: [
+                "Setiap pengalaman memberi kesan berbeza, dan pengalaman awak tetap sah.",
+                "Saya faham awak mungkin bandingkan dengan pengalaman lain.",
+                "Awak tak layak tentukan apa itu trauma.",
+                "Perbandingan begitu boleh buat seseorang rasa pengalamannya tidak penting.",
+                "Saya dengar awak cuba letakkan perspektif.",
+                "Dalam sesi ini, kita fokus pada apa yang memberi kesan kepada awak, bukan perbandingan.",
+                "Saya perlu jaga supaya pengalaman awak tidak diperkecilkan dalam ruang ini.",
+                "Awak tak faham trauma.",
+                "Jangan kecilkan trauma orang."
+            ],
+
+            // S6: COMPETENCE / THEORY
+            competence: [
+                "Kita boleh terjemahkan teori kepada langkah yang lebih praktikal untuk awak.",
+                "Saya faham awak mahukan sesuatu yang praktikal.",
+                "Kalau awak tak percaya teori, susah nak bantu.",
+                "Teori membantu kita faham corak, tapi kita tetap fokus pada keperluan awak.",
+                "Bunyi macam awak kecewa dengan pendekatan ini.",
+                "Apa yang praktikal bagi awak sekarang? Kita boleh mula dari situ.",
+                "Saya mahu pastikan apa yang kita bincangkan boleh digunakan dalam hidup awak.",
+                "Teori ni asas kaunseling.",
+                "Awak terlalu cepat menilai."
+            ]
+        };
+
+        let currentTag = "";
+
+        // Fungsi semak status dari Server
+        function checkContext() {
+            fetch(`${scriptUrl}?action=get_context`)
+                .then(r => r.text())
+                .then(tag => {
+                    tag = tag.trim();
+                    if (tag !== currentTag && decks[tag]) {
+                        currentTag = tag;
+                        document.getElementById('modeDisplay').innerText = "Kategori: " + tag.toUpperCase();
+                        document.getElementById('waitScreen').style.display = 'none'; 
+                        renderHand(tag);
+                    }
+                })
+                .catch(e => console.log("Menunggu..."));
+        }
+
+        function renderHand(tag) {
+            const container = document.getElementById('hand');
+            container.innerHTML = '';
+            
+            // Ambil kad dan kocok
+            const chosenDeck = decks[tag]; 
+            const myCards = [...chosenDeck].sort(() => 0.5 - Math.random()).slice(0, 3);
+
+            myCards.forEach((text, i) => {
+                const btn = document.createElement('button');
+                btn.className = 'card-btn';
+                btn.innerText = text;
+                btn.style.animationDelay = (i * 0.1) + 's';
+                btn.onclick = () => submitCard(text);
+                container.appendChild(btn);
+            });
+        }
+
+        function submitCard(text) {
+            document.getElementById('waitScreen').style.display = 'flex';
+            fetch(`${scriptUrl}?action=submit&text=${encodeURIComponent(text)}`, { 
+                method: 'POST', mode: 'no-cors' 
+            });
+        }
+
+        setInterval(checkContext, 2000);
+    </script>
+</body>
+</html>
