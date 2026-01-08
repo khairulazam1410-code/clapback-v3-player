@@ -13,6 +13,9 @@
         @keyframes slideIn { to { opacity: 1; transform: translateY(0); } from { opacity: 0; transform: translateY(10px); } }
         .card-btn:active { transform: scale(0.97); background: #ecf0f1; }
         .overlay { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(44, 62, 80, 0.98); z-index: 100; flex-direction: column; align-items: center; justify-content: center; }
+        
+        /* Butang Emergency kalau tersangkut */
+        #retryBtn { display: none; margin-top: 20px; background: #e74c3c; color: white; border: none; padding: 10px 20px; border-radius: 5px; cursor: pointer; }
     </style>
 </head>
 <body>
@@ -22,6 +25,7 @@
 
     <div class="hand-container" id="hand">
         <div style="color:#bdc3c7;">Sedang menyemak situasi...</div>
+        <button id="retryBtn" onclick="checkContext()">Tersangkut? Tekan Sini</button>
     </div>
 
     <div class="overlay" id="waitScreen">
@@ -33,9 +37,8 @@
     <script>
         const scriptUrl = 'https://script.google.com/macros/s/AKfycbyrG2sYahHnR1e5V1Qz1hw-4hY6jQ7Nvt66o3k6I1tiDcO6BQc82Zr6XhYZ33TYtpKgrw/exec';
 
-        // === DECK MENGIKUT SITUASI DOKUMEN ===
+        // === DECK MENGIKUT SITUASI (Sama Macam Sebelum Ini) ===
         const decks = {
-            // S1: AGE / PROFESSIONAL AUTHORITY
             age: [
                 "Saya faham kebimbangan itu. Pada masa yang sama, saya nak kita berbincang dengan cara yang saling menghormati supaya sesi ini boleh membantu awak.",
                 "Saya faham awak mungkin risau sama ada saya boleh bantu awak dengan baik.",
@@ -47,8 +50,6 @@
                 "Saya boleh jelaskan peranan dan pengalaman saya, dan pada masa yang sama saya perlukan cara bercakap yang tidak merendahkan.",
                 "Kalau awak ragu-ragu, awak boleh cari kaunselor lain."
             ],
-
-            // S2: GENDER
             gender: [
                 "Bila ayat itu digunakan, ia boleh terasa seperti satu andaian. Saya nak kita berbincang dengan cara yang saling menghormati.",
                 "Saya faham mungkin awak maksudkan saya lebih ekspresif.",
@@ -60,8 +61,6 @@
                 "Kalau awak tak yakin, kita tak perlu teruskan sesi.",
                 "Saya tak rasa perlu jelaskan diri saya hanya kerana saya perempuan."
             ],
-
-            // S3: POWER / MONEY
             power: [
                 "Saya ingin sokong awak, dan pada masa yang sama saya perlu jaga proses supaya sesi ini selamat dan berkesan.",
                 "Saya faham awak nak pastikan sesi ini beri manfaat.",
@@ -73,8 +72,6 @@
                 "Kalau awak nak arahkan, ini bukan tempatnya.",
                 "Saya tak akan ikut arahan klien."
             ],
-
-            // S4: CULTURE / ETHNIC
             culture: [
                 "Ayat itu agak umum. Saya lebih ingin dengar pengalaman saya sebagai individu.",
                 "Saya faham awak cuba memahami konteks saya.",
@@ -86,8 +83,6 @@
                 "Itu stereotaip.",
                 "Awak tak patut cakap macam tu."
             ],
-
-            // S5: EMOTION / TRAUMA
             emotion: [
                 "Setiap pengalaman memberi kesan berbeza, dan pengalaman awak tetap sah.",
                 "Saya faham awak mungkin bandingkan dengan pengalaman lain.",
@@ -99,8 +94,6 @@
                 "Awak tak faham trauma.",
                 "Jangan kecilkan trauma orang."
             ],
-
-            // S6: COMPETENCE / THEORY
             competence: [
                 "Kita boleh terjemahkan teori kepada langkah yang lebih praktikal untuk awak.",
                 "Saya faham awak mahukan sesuatu yang praktikal.",
@@ -115,12 +108,31 @@
         };
 
         let currentTag = "";
+        let timeoutId = null;
 
-        // Fungsi semak status dari Server
+        // FUNGSI UTAMA: Check Context dengan Random Delay (Jitter)
+        function startPolling() {
+            // Random delay antara 2000ms hingga 3500ms
+            // Ini supaya 7 telefon tak 'ketuk pintu' server serentak
+            const randomDelay = 2000 + Math.random() * 1500;
+            
+            timeoutId = setTimeout(() => {
+                checkContext();
+            }, randomDelay);
+        }
+
         function checkContext() {
+            // Tunjuk butang retry kalau loading lama sangat (> 8 saat)
+            const retryTimer = setTimeout(() => {
+                document.getElementById('retryBtn').style.display = 'block';
+            }, 8000);
+
             fetch(`${scriptUrl}?action=get_context`)
                 .then(r => r.text())
                 .then(tag => {
+                    clearTimeout(retryTimer); // Data dah sampai, cancel retry timer
+                    document.getElementById('retryBtn').style.display = 'none'; // Sorok butang retry
+                    
                     tag = tag.trim();
                     if (tag !== currentTag && decks[tag]) {
                         currentTag = tag;
@@ -128,16 +140,19 @@
                         document.getElementById('waitScreen').style.display = 'none'; 
                         renderHand(tag);
                     }
+                    startPolling(); // Panggil semula (Loop)
                 })
-                .catch(e => console.log("Menunggu..."));
+                .catch(e => {
+                    console.log("Error connection, retrying...");
+                    startPolling(); // Kalau error, cuba lagi
+                });
         }
 
         function renderHand(tag) {
             const container = document.getElementById('hand');
             container.innerHTML = '';
             
-            // Ambil kad dan kocok
-            const chosenDeck = decks[tag]; 
+            const chosenDeck = decks[tag] || decks['age']; 
             const myCards = [...chosenDeck].sort(() => 0.5 - Math.random()).slice(0, 3);
 
             myCards.forEach((text, i) => {
@@ -157,7 +172,8 @@
             });
         }
 
-        setInterval(checkContext, 2000);
+        // Mula sistem
+        checkContext();
     </script>
 </body>
 </html>
